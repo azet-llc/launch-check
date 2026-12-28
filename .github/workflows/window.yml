@@ -7,6 +7,8 @@ on:
     inputs:
       version:
         required: true
+      os:
+        default: '["windows-latest","ubuntu-24.04","macos-15","macos-15-intel"]'
 permissions:
   contents: read
 jobs:
@@ -14,11 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, feed: latest-win-x64.json }
-          - { os: ubuntu-24.04, feed: latest-linux-x64.json }
-          - { os: macos-15, feed: latest.json }
-          - { os: macos-15-intel, feed: latest-x64.json }
+        os: ${{ fromJSON(inputs.os) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -35,7 +33,8 @@ jobs:
         run: |
           un() { if [ "$RUNNER_OS" = Windows ]; then /c/Windows/System32/tar.exe -xf "$1"; else unzip -q "$1"; fi; rm "$1"; }  # Windows has no unzip
           gh release download builds -R "$GITHUB_REPOSITORY" -p "window-$V.zip" -O w.zip; un w.zip
-          curl -fsSL -o feed.json https://github.com/azet-llc/azet-desktop/releases/download/azet-browser/${{ matrix.feed }} && cat feed.json
+          case "$RUNNER_OS-$RUNNER_ARCH" in Windows-*) F=latest-win-x64 ;; Linux-*) F=latest-linux-x64 ;; macOS-ARM64) F=latest ;; *) F=latest-x64 ;; esac
+          curl -fsSL -o feed.json https://github.com/azet-llc/azet-desktop/releases/download/azet-browser/$F.json && cat feed.json
           curl -fsSL -o b.pkg "$(node -p 'require("./feed.json").url')"
           node -e 'const c=require("crypto").createHash("sha256").update(require("fs").readFileSync("b.pkg")).digest("hex"); if (c!==require("./feed.json").sha256) { console.error("checksum differs"); process.exit(1); }'
           case "$RUNNER_OS" in macOS) ditto -x -k b.pkg . ;; Linux) tar -xzf b.pkg ;; *) mv b.pkg b.zip; un b.zip ;; esac; ls
