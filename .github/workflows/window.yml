@@ -33,11 +33,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           V: ${{ inputs.version }}
         run: |
-          gh release download builds -R "$GITHUB_REPOSITORY" -p "window-$V.zip" -O w.zip && unzip -q w.zip && rm w.zip
+          un() { if [ "$RUNNER_OS" = Windows ]; then /c/Windows/System32/tar.exe -xf "$1"; else unzip -q "$1"; fi; rm "$1"; }  # Windows has no unzip
+          gh release download builds -R "$GITHUB_REPOSITORY" -p "window-$V.zip" -O w.zip; un w.zip
           curl -fsSL -o feed.json https://github.com/azet-llc/azet-desktop/releases/download/azet-browser/${{ matrix.feed }} && cat feed.json
           curl -fsSL -o b.pkg "$(node -p 'require("./feed.json").url')"
           node -e 'const c=require("crypto").createHash("sha256").update(require("fs").readFileSync("b.pkg")).digest("hex"); if (c!==require("./feed.json").sha256) { console.error("checksum differs"); process.exit(1); }'
-          case "$RUNNER_OS" in macOS) ditto -x -k b.pkg . ;; Linux) tar -xzf b.pkg ;; *) unzip -q b.pkg ;; esac; rm b.pkg; ls
+          case "$RUNNER_OS" in macOS) ditto -x -k b.pkg . ;; Linux) tar -xzf b.pkg ;; *) mv b.pkg b.zip; un b.zip ;; esac; ls
       - name: a screen for Linux
         if: runner.os == 'Linux'
         run: |
