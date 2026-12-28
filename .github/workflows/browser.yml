@@ -1,0 +1,28 @@
+# Opens an Intel AZET Browser build on a real Intel Mac and runs ego's own browser cases on it.
+# The zip (browser-x64-<version>.zip) brings the app, its driver, the cases and run.sh.
+name: browser
+run-name: browser ${{ inputs.version }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        required: true
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: fetch the browser
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          gh release download builds -R "$GITHUB_REPOSITORY" -p "browser-x64-$V.zip" -O b.zip
+          mkdir -p "$HOME/ego-refresh-ui" && ditto -x -k b.zip "$HOME/ego-refresh-ui"
+          lipo -archs "$HOME/ego-refresh-ui/AZET Browser.app/Contents/MacOS/AZET Browser"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bash "$HOME/ego-refresh-ui/run.sh"
