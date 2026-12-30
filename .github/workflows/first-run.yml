@@ -1,0 +1,30 @@
+# The way in for a new person, by the clock: a clean Mac with Homebrew and no key. Installs azet, gives it a first job, checks the result.
+# Each Mac takes one free trial of its own (one per network); a network that had its trial before fails here, and that is right.
+name: first-run
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  first-run:
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+    runs-on: macos-15
+    timeout-minutes: 10
+    env:
+      AZET_TELEMETRY: "0"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      - run: |
+          set -u
+          now() { python3 -c 'import time;print(time.time())'; }
+          if command -v azet || [ -e ~/.config/azet ] || [ -n "${AZET_API_KEY:-}" ]; then echo "not clean"; exit 1; fi
+          T0=$(now); brew install azet-llc/tap/azet > brew.log 2>&1 || { tail -20 brew.log; exit 1; }
+          T1=$(now); mkdir demo; cd demo
+          azet -p "Create hello.py that prints 'Hello from azet', then run it with python3 and tell me the output." > ../azet.log 2>&1; RC=$?
+          T2=$(now); cat ../azet.log; [ $RC = 0 ] || exit $RC
+          [ "$(python3 hello.py)" = "Hello from azet" ] && [ -s ~/.config/azet/key ] || { echo "no result"; exit 1; }
+          azet --version
+          python3 -c "a,b,c=$T0,$T1,$T2;print(f'KEYLESS install={b-a:.1f}s first_result={c-b:.1f}s total={c-a:.1f}s')"
